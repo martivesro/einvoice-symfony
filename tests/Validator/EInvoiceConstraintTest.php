@@ -77,9 +77,13 @@ final class EInvoiceConstraintTest extends BundleTestCase
         $violations = $this->validator()->validate(self::fixture('invoice-wrong-total.xml'), new EInvoice(validate: true));
 
         self::assertCount(2, $violations);
+        // The order of findings is the core's business, not this bundle's.
+        $messages = [(string) $violations->get(0)->getMessage(), (string) $violations->get(1)->getMessage()];
+        \sort($messages);
         self::assertSame(EInvoice::FATAL_FINDING_ERROR, $violations->get(0)->getCode());
-        self::assertStringStartsWith('The e-invoice breaks rule BR-CO-15: The invoice total with VAT (BT-112) is 865.51', (string) $violations->get(0)->getMessage());
-        self::assertStringStartsWith('The e-invoice breaks rule BR-CO-16: ', (string) $violations->get(1)->getMessage());
+        self::assertSame(EInvoice::FATAL_FINDING_ERROR, $violations->get(1)->getCode());
+        self::assertStringStartsWith('The e-invoice breaks rule BR-CO-15: The invoice total with VAT (BT-112) is 865.51', $messages[0]);
+        self::assertStringStartsWith('The e-invoice breaks rule BR-CO-16: ', $messages[1]);
     }
 
     public function testWithValidateWarningsDoNotCount(): void
@@ -159,7 +163,7 @@ final class EInvoiceConstraintTest extends BundleTestCase
         self::assertSame('file', $violations->get(0)->getPropertyPath());
         self::assertSame(EInvoice::UNSUPPORTED_ERROR, $violations->get(0)->getCode());
         self::assertSame('xml', $violations->get(1)->getPropertyPath());
-        self::assertSame('Rule BR-CO-15 broken.', $violations->get(1)->getMessage());
+        self::assertMatchesRegularExpression('/^Rule BR-CO-1[56] broken\\.$/', (string) $violations->get(1)->getMessage());
         self::assertSame(EInvoice::MORE_FINDINGS_ERROR, $violations->get(2)->getCode());
         self::assertSame('The e-invoice breaks 1 more rules.', $violations->get(2)->getMessage());
     }

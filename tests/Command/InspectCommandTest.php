@@ -173,13 +173,14 @@ final class InspectCommandTest extends BundleTestCase
         self::assertSame(2, $validation['fatal_count']);
         self::assertSame(0, $validation['warning_count']);
         self::assertIsArray($validation['findings']);
-        self::assertSame([
+        // The order of findings is the core's business, not this bundle's.
+        self::assertContains([
             'rule_id' => 'BR-CO-15',
             'severity' => 'fatal',
             'message' => 'The invoice total with VAT (BT-112) is 865.51, but total without VAT (BT-109) 730.00 + VAT (BT-110) 135.50 = 865.50.',
             'term' => 'BT-112',
             'location' => null,
-        ], $validation['findings'][0]);
+        ], $validation['findings']);
     }
 
     public function testJsonOnAValidInvoiceSucceeds(): void
