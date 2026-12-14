@@ -1,0 +1,198 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Invented sample data. The companies, numbers and accounts do not exist. -->
+<Invoice xmlns="http://isdoc.cz/namespace/2013" version="6.0.2">
+  <DocumentType>1</DocumentType>
+  <ID>FV-2026/000123</ID>
+  <UUID>5B0A1C2D-3E4F-4A5B-8C6D-7E8F9A0B1C2D</UUID>
+  <IssueDate>2027-01-15</IssueDate>
+  <TaxPointDate>2027-01-14</TaxPointDate>
+  <VATApplicable>true</VATApplicable>
+  <ElectronicPossibilityAgreementReference>Zmluva o elektronickej fakturácii</ElectronicPossibilityAgreementReference>
+  <Note>Ďakujeme za objednávku.</Note>
+  <LocalCurrencyCode>EUR</LocalCurrencyCode>
+  <CurrRate>1</CurrRate>
+  <RefCurrRate>1</RefCurrRate>
+  <AccountingSupplierParty>
+    <Party>
+      <PartyIdentification>
+        <ID>12345679</ID>
+      </PartyIdentification>
+      <PartyName>
+        <Name>Vzorový dodávateľ s.r.o.</Name>
+      </PartyName>
+      <PostalAddress>
+        <StreetName>Hlavná</StreetName>
+        <BuildingNumber>1</BuildingNumber>
+        <CityName>Bratislava</CityName>
+        <PostalZone>811 01</PostalZone>
+        <Country>
+          <IdentificationCode>SK</IdentificationCode>
+          <Name>Slovensko</Name>
+        </Country>
+      </PostalAddress>
+      <PartyTaxScheme>
+        <CompanyID>SK2021234567</CompanyID>
+        <TaxScheme>VAT</TaxScheme>
+      </PartyTaxScheme>
+      <PartyTaxScheme>
+        <CompanyID>2021234567</CompanyID>
+        <TaxScheme>TIN</TaxScheme>
+      </PartyTaxScheme>
+      <RegisterIdentification>
+        <Preformatted>Okresný súd Bratislava I, oddiel Sro, vložka 1/B</Preformatted>
+      </RegisterIdentification>
+      <Contact>
+        <Name>Jana Vzorová</Name>
+        <Telephone>+421900000000</Telephone>
+        <ElectronicMail>fakturacia@dodavatel.example</ElectronicMail>
+      </Contact>
+    </Party>
+  </AccountingSupplierParty>
+  <AccountingCustomerParty>
+    <Party>
+      <PartyIdentification>
+        <ID>36000124</ID>
+      </PartyIdentification>
+      <PartyName>
+        <Name>Vzorový odberateľ a.s.</Name>
+      </PartyName>
+      <PostalAddress>
+        <StreetName>Dlhá</StreetName>
+        <BuildingNumber>20</BuildingNumber>
+        <CityName>Košice</CityName>
+        <PostalZone>040 01</PostalZone>
+        <Country>
+          <IdentificationCode>SK</IdentificationCode>
+          <Name>Slovensko</Name>
+        </Country>
+      </PostalAddress>
+      <PartyTaxScheme>
+        <CompanyID>SK2029876541</CompanyID>
+        <TaxScheme>VAT</TaxScheme>
+      </PartyTaxScheme>
+    </Party>
+  </AccountingCustomerParty>
+  <OrderReferences>
+    <OrderReference id="OR1">
+      <SalesOrderID>ZAK-2027-0007</SalesOrderID>
+      <ExternalOrderID>PO-2027-0042</ExternalOrderID>
+    </OrderReference>
+  </OrderReferences>
+  <InvoiceLines>
+    <InvoiceLine>
+      <ID>1</ID>
+      <OrderReference ref="OR1">
+        <LineID>10</LineID>
+      </OrderReference>
+      <InvoicedQuantity unitCode="HUR">12</InvoicedQuantity>
+      <LineExtensionAmount>600.00</LineExtensionAmount>
+      <LineExtensionAmountTaxInclusive>738.00</LineExtensionAmountTaxInclusive>
+      <LineExtensionTaxAmount>138.00</LineExtensionTaxAmount>
+      <UnitPrice>50.00</UnitPrice>
+      <UnitPriceTaxInclusive>61.50</UnitPriceTaxInclusive>
+      <ClassifiedTaxCategory>
+        <Percent>23</Percent>
+        <VATCalculationMethod>0</VATCalculationMethod>
+      </ClassifiedTaxCategory>
+      <Note>Konzultácie za január</Note>
+      <Item>
+        <Description>Konzultačné služby</Description>
+        <SellersItemIdentification>
+          <ID>KONZ-01</ID>
+        </SellersItemIdentification>
+      </Item>
+    </InvoiceLine>
+    <InvoiceLine>
+      <ID>2</ID>
+      <InvoicedQuantity unitCode="C62">9</InvoicedQuantity>
+      <LineExtensionAmount>180.00</LineExtensionAmount>
+      <LineExtensionAmountTaxInclusive>189.00</LineExtensionAmountTaxInclusive>
+      <LineExtensionTaxAmount>9.00</LineExtensionTaxAmount>
+      <UnitPrice>20.00</UnitPrice>
+      <UnitPriceTaxInclusive>21.00</UnitPriceTaxInclusive>
+      <ClassifiedTaxCategory>
+        <Percent>5</Percent>
+        <VATCalculationMethod>0</VATCalculationMethod>
+      </ClassifiedTaxCategory>
+      <Item>
+        <Description>Odborná kniha</Description>
+        <CatalogueItemIdentification>
+          <ID>9780000000002</ID>
+        </CatalogueItemIdentification>
+      </Item>
+    </InvoiceLine>
+  </InvoiceLines>
+  <TaxTotal>
+    <TaxSubTotal>
+      <TaxableAmount>600.00</TaxableAmount>
+      <TaxAmount>138.00</TaxAmount>
+      <TaxInclusiveAmount>738.00</TaxInclusiveAmount>
+      <AlreadyClaimedTaxableAmount>0</AlreadyClaimedTaxableAmount>
+      <AlreadyClaimedTaxAmount>0</AlreadyClaimedTaxAmount>
+      <AlreadyClaimedTaxInclusiveAmount>0</AlreadyClaimedTaxInclusiveAmount>
+      <DifferenceTaxableAmount>600.00</DifferenceTaxableAmount>
+      <DifferenceTaxAmount>138.00</DifferenceTaxAmount>
+      <DifferenceTaxInclusiveAmount>738.00</DifferenceTaxInclusiveAmount>
+      <TaxCategory>
+        <Percent>23</Percent>
+      </TaxCategory>
+    </TaxSubTotal>
+    <TaxSubTotal>
+      <TaxableAmount>180.00</TaxableAmount>
+      <TaxAmount>9.00</TaxAmount>
+      <TaxInclusiveAmount>189.00</TaxInclusiveAmount>
+      <AlreadyClaimedTaxableAmount>0</AlreadyClaimedTaxableAmount>
+      <AlreadyClaimedTaxAmount>0</AlreadyClaimedTaxAmount>
+      <AlreadyClaimedTaxInclusiveAmount>0</AlreadyClaimedTaxInclusiveAmount>
+      <DifferenceTaxableAmount>180.00</DifferenceTaxableAmount>
+      <DifferenceTaxAmount>9.00</DifferenceTaxAmount>
+      <DifferenceTaxInclusiveAmount>189.00</DifferenceTaxInclusiveAmount>
+      <TaxCategory>
+        <Percent>5</Percent>
+      </TaxCategory>
+    </TaxSubTotal>
+    <TaxAmount>147.00</TaxAmount>
+  </TaxTotal>
+  <LegalMonetaryTotal>
+    <TaxExclusiveAmount>780.00</TaxExclusiveAmount>
+    <TaxInclusiveAmount>927.00</TaxInclusiveAmount>
+    <AlreadyClaimedTaxExclusiveAmount>0</AlreadyClaimedTaxExclusiveAmount>
+    <AlreadyClaimedTaxInclusiveAmount>0</AlreadyClaimedTaxInclusiveAmount>
+    <DifferenceTaxExclusiveAmount>780.00</DifferenceTaxExclusiveAmount>
+    <DifferenceTaxInclusiveAmount>927.00</DifferenceTaxInclusiveAmount>
+    <PaidDepositsAmount>100.00</PaidDepositsAmount>
+    <PayableAmount>827.00</PayableAmount>
+  </LegalMonetaryTotal>
+  <PaymentMeans>
+    <Payment>
+      <PaidAmount>827.00</PaidAmount>
+      <PaymentMeansCode>42</PaymentMeansCode>
+      <Details>
+        <PaymentDueDate>2027-01-29</PaymentDueDate>
+        <ID>1234567890</ID>
+        <BankCode>0900</BankCode>
+        <Name>Vzorová banka</Name>
+        <IBAN>SK0000000000000000000000</IBAN>
+        <BIC>XXXXSKBX</BIC>
+        <VariableSymbol>2026000123</VariableSymbol>
+        <ConstantSymbol>0308</ConstantSymbol>
+      </Details>
+    </Payment>
+    <AlternateBankAccounts>
+      <AlternateBankAccount>
+        <ID>9876543210</ID>
+        <BankCode>1100</BankCode>
+        <Name>Iná banka</Name>
+        <IBAN></IBAN>
+        <BIC></BIC>
+      </AlternateBankAccount>
+    </AlternateBankAccounts>
+  </PaymentMeans>
+  <SupplementsList>
+    <Supplement preview="true">
+      <Filename>FV-2026-000123.pdf</Filename>
+      <DigestMethod Algorithm="http://www.w3.org/2001/04/xmlenc#sha256"/>
+      <DigestValue>AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=</DigestValue>
+    </Supplement>
+  </SupplementsList>
+</Invoice>

@@ -1,6 +1,6 @@
 {
     "name": "martive/einvoice-symfony",
-    "description": "Symfony bundle for martive/einvoice: read EN 16931 / Peppol e-invoices as a service.",
+    "description": "Symfony bundle for martive/einvoice: read, validate and write EN 16931 / Peppol e-invoices, and connect to Slovak SAPI-SK providers.",
     "type": "symfony-bundle",
     "license": "MIT",
     "keywords": ["e-invoice", "einvoice", "en16931", "peppol", "ubl", "efaktura", "symfony", "bundle"],
@@ -17,12 +17,25 @@
     },
     "require-dev": {
         "friendsofphp/php-cs-fixer": "^3.75",
+        "nyholm/psr7": "^1.8",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
         "phpstan/phpstan-symfony": "^2.0",
         "phpunit/phpunit": "^11.5",
-        "symfony/framework-bundle": "^6.4 || ^7.0 || ^8.0"
+        "psr/cache": "^1.0 || ^2.0 || ^3.0",
+        "symfony/cache": "^6.4 || ^7.0 || ^8.0",
+        "symfony/clock": "^6.4 || ^7.0 || ^8.0",
+        "symfony/framework-bundle": "^6.4 || ^7.0 || ^8.0",
+        "symfony/http-client": "^6.4 || ^7.0 || ^8.0",
+        "symfony/validator": "^6.4 || ^7.0 || ^8.0"
+    },
+    "suggest": {
+        "symfony/http-client": "PSR-18 client for the SAPI-SK client (together with a PSR-17 implementation such as nyholm/psr7)",
+        "nyholm/psr7": "PSR-17 factories for the SAPI-SK client",
+        "symfony/clock": "PSR-20 clock for the SAPI-SK token expiry (the system clock is used otherwise)",
+        "symfony/cache": "Share SAPI-SK access tokens between processes with CacheTokenStore",
+        "symfony/validator": "The EInvoice constraint for uploaded files and strings"
     },
     "repositories": [
         {

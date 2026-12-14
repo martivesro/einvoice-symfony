@@ -8,11 +8,19 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or pull request makes the running checks
+# pointless: cancel them.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 # The core library is not on Packagist yet and its repository is private.
 # Until it is published, every job checks it out next to this repository so
 # that the "path" repository in composer.json (../einvoice) resolves it.
 # actions/checkout cannot write outside the workspace, hence both
 # repositories go into subdirectories of it.
+# Without a "ref", actions/checkout takes the core's default branch, which
+# is what the bundle is developed against.
 # Once martive/einvoice is on Packagist, remove the "Check out the core"
 # steps, the path repository in composer.json and the working-directory
 # defaults below.
@@ -53,7 +61,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
-          extensions: dom, libxml
+          extensions: dom, libxml, zlib
           coverage: none
       - name: Install dependencies (highest, Symfony pinned)
         if: matrix.dependencies == 'highest'
@@ -84,3 +92,20 @@ jobs:
       - run: composer update --no-interaction --no-progress
       - run: vendor/bin/php-cs-fixer check --diff
       - run: vendor/bin/phpstan analyse --no-progress
+
+  # One check to require in branch protection: it keeps its name when the
+  # matrix above changes.
+  passed:
+    name: CI passed
+    if: always()
+    needs: [tests, quality]
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        # Nothing is checked out here, so the workflow's default directory does not exist.
+        working-directory: .
+    steps:
+      - name: Fail unless every job succeeded
+        run: |
+          test "${{ needs.tests.result }}" = "success"
+          test "${{ needs.quality.result }}" = "success"

@@ -68,6 +68,164 @@ final class InspectCommandTest extends BundleTestCase
         self::assertStringContainsString('Cannot read file', self::unwrapped($tester));
     }
 
+    public function testTheDefaultOutputDoesNotValidate(): void
+    {
+        $tester = $this->tester();
+
+        $tester->execute(['file' => self::fixture('invoice-wrong-total.xml')]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertStringNotContainsString('BR-CO-15', $tester->getDisplay());
+    }
+
+    public function testReadsCiiAndIsdoc(): void
+    {
+        $tester = $this->tester();
+
+        $tester->execute(['file' => self::fixture('invoice-cii.xml')]);
+        $tester->assertCommandIsSuccessful();
+        self::assertMatchesRegularExpression('/Format\s+cii\b/', $tester->getDisplay());
+
+        $tester->execute(['file' => self::fixture('invoice.isdoc')]);
+        $tester->assertCommandIsSuccessful();
+        self::assertMatchesRegularExpression('/Format\s+isdoc\b/', $tester->getDisplay());
+    }
+
+    public function testValidateOnAValidInvoiceSucceeds(): void
+    {
+        $tester = $this->tester();
+
+        $tester->execute(['file' => self::fixture('invoice.xml'), '--validate' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertStringContainsString('No findings.', $tester->getDisplay());
+    }
+
+    public function testValidateListsFatalFindingsAndFails(): void
+    {
+        $tester = $this->tester();
+
+        $status = $tester->execute(['file' => self::fixture('invoice-wrong-total.xml'), '--validate' => true]);
+
+        self::assertSame(Command::FAILURE, $status);
+        $display = self::unwrapped($tester);
+        self::assertStringContainsString('Fatal (2)', $display);
+        self::assertStringContainsString('[BR-CO-15] The invoice total with VAT (BT-112) is 865.51', $display);
+        self::assertStringContainsString('[BR-CO-16]', $display);
+        self::assertStringContainsString('Invalid: 2 fatal finding(s).', $display);
+        self::assertStringNotContainsString('Warnings (', $display);
+    }
+
+    public function testWarningsAloneDoNotFail(): void
+    {
+        $tester = $this->tester(['validation' => ['sanity_rules' => true]]);
+
+        $tester->execute(['file' => self::fixture('invoice.xml'), '--validate' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        $display = self::unwrapped($tester);
+        self::assertMatchesRegularExpression('/Warnings \(\d+\)/', $display);
+        self::assertStringContainsString('[MRT-003] payment means #1:', $display);
+        self::assertStringContainsString('Valid: no fatal findings.', $display);
+        self::assertStringNotContainsString('Fatal (', $display);
+    }
+
+    public function testJsonSummary(): void
+    {
+        $tester = $this->tester();
+
+        $tester->execute(['file' => self::fixture('invoice.xml'), '--format' => 'json']);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertSame([
+            'format' => 'ubl_invoice',
+            'container' => null,
+            'container_entry' => null,
+            'number' => 'FV-2026/000123',
+            'type_code' => '380',
+            'credit_note' => false,
+            'issue_date' => '2027-01-15',
+            'due_date' => '2027-01-29',
+            'seller' => 'Vzorový dodávateľ s.r.o.',
+            'buyer' => 'Vzorový odberateľ a.s.',
+            'currency' => 'EUR',
+            'totals' => [
+                'tax_exclusive' => '730.00',
+                'tax_amount' => '135.50',
+                'tax_inclusive' => '865.50',
+                'payable' => '765.50',
+            ],
+            'lines' => 2,
+            'attachments' => 1,
+        ], self::decode($tester));
+    }
+
+    public function testJsonWithValidationAndExitCode(): void
+    {
+        $tester = $this->tester();
+
+        $status = $tester->execute(['file' => self::fixture('invoice-wrong-total.xml'), '--format' => 'json', '--validate' => true]);
+
+        self::assertSame(Command::FAILURE, $status);
+        $validation = self::decode($tester)['validation'] ?? null;
+        self::assertIsArray($validation);
+        self::assertFalse($validation['valid']);
+        self::assertSame(2, $validation['fatal_count']);
+        self::assertSame(0, $validation['warning_count']);
+        self::assertIsArray($validation['findings']);
+        self::assertSame([
+            'rule_id' => 'BR-CO-15',
+            'severity' => 'fatal',
+            'message' => 'The invoice total with VAT (BT-112) is 865.51, but total without VAT (BT-109) 730.00 + VAT (BT-110) 135.50 = 865.50.',
+            'term' => 'BT-112',
+            'location' => null,
+        ], $validation['findings'][0]);
+    }
+
+    public function testJsonOnAValidInvoiceSucceeds(): void
+    {
+        $tester = $this->tester();
+
+        $tester->execute(['file' => self::fixture('invoice.xml'), '--format' => 'json', '--validate' => true]);
+
+        $tester->assertCommandIsSuccessful();
+        self::assertSame(['valid' => true, 'fatal_count' => 0, 'warning_count' => 0, 'findings' => []], self::decode($tester)['validation'] ?? null);
+    }
+
+    public function testJsonErrors(): void
+    {
+        $tester = $this->tester();
+
+        $status = $tester->execute(['file' => __DIR__ . '/does-not-exist.xml', '--format' => 'json']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertSame(['error' => 'Cannot read file "' . __DIR__ . '/does-not-exist.xml".'], self::decode($tester));
+    }
+
+    public function testRejectsAnUnknownFormat(): void
+    {
+        $tester = $this->tester();
+
+        $status = $tester->execute(['file' => self::fixture('invoice.xml'), '--format' => 'xml']);
+
+        self::assertSame(Command::INVALID, $status);
+        self::assertStringContainsString('The format must be one of: text, json.', self::unwrapped($tester));
+    }
+
+    /** @return array<array-key, mixed> */
+    private static function decode(CommandTester $tester): array
+    {
+        $decoded = \json_decode($tester->getDisplay(), true, 16, \JSON_THROW_ON_ERROR);
+        self::assertIsArray($decoded);
+
+        return $decoded;
+    }
+
+    private static function fixture(string $name): string
+    {
+        return __DIR__ . '/../Fixtures/' . $name;
+    }
+
     /** SymfonyStyle wraps long messages to the terminal width. */
     private static function unwrapped(CommandTester $tester): string
     {
@@ -75,9 +233,10 @@ final class InspectCommandTest extends BundleTestCase
     }
 
     /** Through the kernel's console application, so the test also proves the command is registered. */
-    private function tester(): CommandTester
+    /** @param array<string, mixed> $config */
+    private function tester(array $config = []): CommandTester
     {
-        $application = new Application($this->bootKernel());
+        $application = new Application($this->bootKernel($config));
 
         return new CommandTester($application->find('einvoice:inspect'));
     }

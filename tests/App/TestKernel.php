@@ -13,13 +13,22 @@ use Symfony\Component\HttpKernel\Kernel;
 /**
  * The smallest application that loads the bundle: FrameworkBundle, this
  * bundle with the given configuration, and a public service that asks for
- * the reader by type, which proves it is autowirable.
+ * the reader by type, which proves it is autowirable. A test can change the
+ * framework configuration and register services of its own.
  */
 final class TestKernel extends Kernel
 {
-    /** @param array<string, mixed> $bundleConfig */
+    /**
+     * @param array<string, mixed>                 $bundleConfig
+     * @param array<string, mixed>                 $frameworkConfig merged over the defaults below
+     * @param (\Closure(ContainerBuilder): void)|null $configure      registers the test's own services
+     * @param string                               $variant         tells containers apart whose closures differ
+     */
     public function __construct(
         private readonly array $bundleConfig = [],
+        private readonly array $frameworkConfig = [],
+        private readonly ?\Closure $configure = null,
+        private readonly string $variant = '',
     ) {
         parent::__construct('test', false);
     }
@@ -39,12 +48,17 @@ final class TestKernel extends Kernel
                 'http_method_override' => false,
                 'handle_all_throwables' => true,
                 'php_errors' => ['log' => true],
+                ...$this->frameworkConfig,
             ]);
             $container->loadFromExtension('martive_einvoice', $this->bundleConfig);
 
             $container->register(ReaderHolder::class)
                 ->setAutowired(true)
                 ->setPublic(true);
+
+            if ($this->configure !== null) {
+                ($this->configure)($container);
+            }
         });
     }
 
@@ -56,7 +70,7 @@ final class TestKernel extends Kernel
     /** One cache per configuration, so kernels with different settings never share a container. */
     public function getCacheDir(): string
     {
-        return self::varDir() . '/cache/' . \md5(\serialize($this->bundleConfig));
+        return self::varDir() . '/cache/' . \md5(\serialize([$this->bundleConfig, $this->frameworkConfig, $this->variant]));
     }
 
     public function getLogDir(): string

@@ -1,0 +1,150 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Martive\EInvoiceBundle\Tests\Validation;
+
+use Martive\EInvoice\Validation\Validator;
+use Martive\EInvoiceBundle\MartiveEInvoiceBundle;
+use Martive\EInvoiceBundle\Tests\App\ExtraRules;
+use Martive\EInvoiceBundle\Tests\App\ServicesHolder;
+use Martive\EInvoiceBundle\Tests\App\TestCzechProfile;
+use Martive\EInvoiceBundle\Tests\App\TestSlovakProfile;
+use Martive\EInvoiceBundle\Tests\App\TestSlovakRules;
+use Martive\EInvoiceBundle\Tests\BundleTestCase;
+use Symfony\Component\Config\Definition\Exception\InvalidConfigurationException;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
+
+final class ValidatorServiceTest extends BundleTestCase
+{
+    public function testTheDefaultValidatorRunsTheLibraryDefault(): void
+    {
+        $services = $this->services();
+        $invoice = $services->reader->read(self::fixture('invoice.xml'))->invoice;
+
+        $report = $services->validator->validate($invoice);
+
+        self::assertTrue($report->isValid());
+        self::assertSame(
+            \array_map(static fn($set): string => $set->id(), Validator::default()->ruleSets()),
+            \array_map(static fn($set): string => $set->id(), $services->validator->ruleSets()),
+        );
+        self::assertSame(['SK'], $services->countryProfiles->countryCodes());
+    }
+
+    public function testFatalFindingsMakeTheReportInvalid(): void
+    {
+        $services = $this->services();
+        $invoice = $services->reader->read(self::fixture('invoice-wrong-total.xml'))->invoice;
+
+        $report = $services->validator->validate($invoice);
+
+        self::assertFalse($report->isValid());
+        self::assertTrue($report->hasRule('BR-CO-15'));
+    }
+
+    public function testSanityRulesAreOffByDefaultAndAddedWhenEnabled(): void
+    {
+        $without = $this->services();
+        $invoice = $without->reader->read(self::fixture('invoice.xml'))->invoice;
+        self::assertFalse($without->validator->validate($invoice)->hasRule('MRT-003'));
+        $this->tearDown();
+
+        $with = $this->services(['validation' => ['sanity_rules' => true]]);
+
+        $report = $with->validator->validate($invoice);
+        // The fixture's IBAN has wrong check digits on purpose.
+        self::assertTrue($report->hasRule('MRT-003'));
+        self::assertTrue($report->isValid(), 'Sanity rules only warn.');
+    }
+
+    public function testSanityMaxDaysAheadIsPassedOn(): void
+    {
+        $services = $this->services(['validation' => ['sanity_rules' => true, 'sanity_max_days_ahead' => 100_000]]);
+        $invoice = $services->reader->read(self::fixture('invoice.xml'))->invoice;
+
+        self::assertFalse($services->validator->validate($invoice)->hasRule('MRT-001'));
+    }
+
+    public function testTheEn16931PresetLeavesOutPeppolAndCountryRules(): void
+    {
+        $services = $this->services(['validation' => ['preset' => 'en16931']]);
+
+        self::assertSame(
+            \array_map(static fn($set): string => $set->id(), Validator::en16931()->ruleSets()),
+            \array_map(static fn($set): string => $set->id(), $services->validator->ruleSets()),
+        );
+    }
+
+    public function testAnUnknownPresetIsRejected(): void
+    {
+        $this->expectException(InvalidConfigurationException::class);
+        $this->services(['validation' => ['preset' => 'schematron']]);
+    }
+
+    public function testAutoconfiguredRuleSetsAndProfilesArePickedUp(): void
+    {
+        $services = $this->services(configure: static function (ContainerBuilder $container): void {
+            $container->register(ExtraRules::class)->setAutoconfigured(true);
+            $container->register(TestCzechProfile::class)->setAutoconfigured(true);
+        });
+        $invoice = $services->reader->read(self::fixture('invoice.xml'))->invoice;
+
+        $report = $services->validator->validate($invoice);
+
+        self::assertCount(1, $report->forRule('APP-002'));
+        self::assertSame(['SK', 'CZ'], $services->countryProfiles->countryCodes());
+        self::assertFalse($report->hasRule('APP-CZ-001'), 'Czech rules run for Czech sellers only.');
+    }
+
+    public function testExplicitlyTaggedServicesArePickedUp(): void
+    {
+        $services = $this->services(configure: static function (ContainerBuilder $container): void {
+            $container->register(ExtraRules::class)->addTag(MartiveEInvoiceBundle::RULE_SET_TAG);
+            $container->register(TestCzechProfile::class)->addTag(MartiveEInvoiceBundle::COUNTRY_PROFILE_TAG);
+        });
+        $invoice = $services->reader->read(self::fixture('invoice.xml'))->invoice;
+
+        self::assertTrue($services->validator->validate($invoice)->hasRule('APP-002'));
+        self::assertNotNull($services->countryProfiles->for('cz'));
+    }
+
+    public function testATaggedProfileReplacesTheBuiltInOneForItsCountry(): void
+    {
+        $services = $this->services(configure: static function (ContainerBuilder $container): void {
+            $container->register(TestSlovakProfile::class)->setAutoconfigured(true);
+            // Its rule set is a service too, as it would be when it sits in
+            // src/: it must still run for Slovak sellers only, and only once.
+            $container->register(TestSlovakRules::class)->setAutoconfigured(true);
+        });
+        $invoice = $services->reader->read(self::fixture('invoice.xml'))->invoice;
+
+        $report = $services->validator->validate($invoice);
+
+        self::assertInstanceOf(TestSlovakProfile::class, $services->countryProfiles->for('SK'));
+        self::assertCount(1, $report->forRule('APP-SK-001'));
+        self::assertNotContains(TestSlovakRules::class, \array_map(static fn($set): string => $set::class, $services->validator->ruleSets()));
+    }
+
+    /**
+     * @param array<string, mixed>                 $config
+     * @param (\Closure(ContainerBuilder): void)|null $configure
+     */
+    private function services(array $config = [], ?\Closure $configure = null): ServicesHolder
+    {
+        $holder = $this->bootKernel($config, configure: static function (ContainerBuilder $container) use ($configure): void {
+            $container->register(ServicesHolder::class)->setAutowired(true)->setPublic(true);
+            if ($configure !== null) {
+                $configure($container);
+            }
+        })->getContainer()->get(ServicesHolder::class);
+        self::assertInstanceOf(ServicesHolder::class, $holder);
+
+        return $holder;
+    }
+
+    private static function fixture(string $name): string
+    {
+        return (string) \file_get_contents(__DIR__ . '/../Fixtures/' . $name);
+    }
+}

@@ -6,6 +6,7 @@ namespace Martive\EInvoiceBundle\Tests;
 
 use Martive\EInvoiceBundle\Tests\App\TestKernel;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
 
 /**
@@ -39,11 +40,19 @@ abstract class BundleTestCase extends TestCase
         }
     }
 
-    /** @param array<string, mixed> $bundleConfig */
-    protected function bootKernel(array $bundleConfig = []): TestKernel
-    {
+    /**
+     * @param array<string, mixed>                 $bundleConfig
+     * @param array<string, mixed>                 $frameworkConfig
+     * @param (\Closure(ContainerBuilder): void)|null $configure
+     */
+    protected function bootKernel(
+        array $bundleConfig = [],
+        array $frameworkConfig = [],
+        ?\Closure $configure = null,
+        string $variant = '',
+    ): TestKernel {
         $this->exceptionHandlerBeforeBoot = self::currentExceptionHandler();
-        $this->kernel = new TestKernel($bundleConfig);
+        $this->kernel = new TestKernel($bundleConfig, $frameworkConfig, $configure, $variant);
         $this->kernel->boot();
 
         return $this->kernel;
