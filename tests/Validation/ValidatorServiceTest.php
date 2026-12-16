@@ -126,6 +126,22 @@ final class ValidatorServiceTest extends BundleTestCase
         self::assertNotContains(TestSlovakRules::class, \array_map(static fn($set): string => $set::class, $services->validator->ruleSets()));
     }
 
+    public function testACountryRuleSetIsNeverAppendedOnItsOwn(): void
+    {
+        // Not even with the en16931 preset, which runs no country rules:
+        // appended, it would run for every invoice.
+        $services = $this->services(['validation' => ['preset' => 'en16931']], static function (ContainerBuilder $container): void {
+            $container->register(TestSlovakRules::class)->setAutoconfigured(true);
+            $container->register(ExtraRules::class)->setAutoconfigured(true);
+        });
+        $invoice = $services->reader->read(self::fixture('invoice.xml'))->invoice;
+
+        $report = $services->validator->validate($invoice);
+
+        self::assertFalse($report->hasRule('APP-SK-001'));
+        self::assertTrue($report->hasRule('APP-002'));
+    }
+
     /**
      * @param array<string, mixed>                 $config
      * @param (\Closure(ContainerBuilder): void)|null $configure

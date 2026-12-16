@@ -227,7 +227,7 @@ final class SapiClientConfigTest extends SapiTestCase
         }, variant: 'bad-participant')->getContainer();
 
         $this->expectException(InvalidArgumentException::class);
-        $this->expectExceptionMessage('"0088:123" is neither');
+        $this->expectExceptionMessage('"0088:123" is not a Slovak Peppol participant');
         $container->get(DefaultSapiClientHolder::class);
     }
 

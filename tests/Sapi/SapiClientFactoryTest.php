@@ -7,6 +7,7 @@ namespace Martive\EInvoiceBundle\Tests\Sapi;
 use Martive\EInvoice\Country\Sk\ParticipantId;
 use Martive\EInvoice\Country\Sk\Sapi\ClientCredentials;
 use Martive\EInvoice\Country\Sk\Sapi\Exception\InvalidArgumentException;
+use Martive\EInvoice\Country\Sk\Sapi\InMemoryTokenStore;
 use Martive\EInvoice\Country\Sk\Sapi\ReceivedDocumentStatus;
 use Martive\EInvoice\Country\Sk\Sapi\SapiOptions;
 use Martive\EInvoiceBundle\Sapi\SapiClientFactory;
@@ -68,6 +69,23 @@ final class SapiClientFactoryTest extends SapiTestCase
 
         self::assertSame('https://ap.example/sapi/oauth2/token', (string) $http->request(0)->getUri());
         self::assertListRequest($http->request(1), 'https://ap.example/sapi/document/receive', '0245:2021234567', ['X-Tenant' => 't42']);
+    }
+
+    public function testCreateWithSecretBuildsTheSameClientAndSharesTheTokenStore(): void
+    {
+        [$factory, $http] = $this->factory();
+
+        $http->queue(self::token(), self::emptyList(), self::emptyList());
+        $factory->createWithSecret('https://ap.example/sapi', 'tenant-42', 'invented-tenant-secret', '2021234567')->listReceivedPage();
+        $factory->create('https://ap.example/sapi', new ClientCredentials('tenant-42', 'invented-tenant-secret'), '2021234567')->listReceivedPage();
+
+        self::assertSame(3, $http->requestCount(), 'The second client reuses the token of the first.');
+        self::assertTokenRequest($http->request(0), 'https://ap.example/sapi/auth/token', [
+            'grant_type' => 'client_credentials',
+            'client_id' => 'tenant-42',
+            'client_secret' => 'invented-tenant-secret',
+        ]);
+        self::assertInstanceOf(InMemoryTokenStore::class, $factory->tokenStore(), 'No token_store configured: in memory.');
     }
 
     public static function participants(): \Generator

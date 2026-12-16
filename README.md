@@ -1,5 +1,10 @@
 # einvoice-symfony
 
+[![CI](https://github.com/martivesro/einvoice-symfony/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/martivesro/einvoice-symfony/actions/workflows/ci.yml)
+[![Latest version](https://img.shields.io/packagist/v/martive/einvoice-symfony)](https://packagist.org/packages/martive/einvoice-symfony)
+[![PHP version](https://img.shields.io/packagist/dependency-v/martive/einvoice-symfony/php)](https://packagist.org/packages/martive/einvoice-symfony)
+[![Downloads](https://img.shields.io/packagist/dt/martive/einvoice-symfony)](https://packagist.org/packages/martive/einvoice-symfony)
+
 Symfony bundle for [martive/einvoice](https://github.com/martivesro/einvoice): read, validate and write European e-invoices (EN 16931 / Peppol BIS Billing 3.0) as autowirable services, check uploads with a validation constraint, inspect files from the console, and exchange documents with Slovak Peppol providers through SAPI-SK.
 
 > **Status: early.** The core library is pre-1.0 and its API can still change; this bundle follows it. Everything below is tested, with the limits stated in each section: validation is the library's own implementation of the published rules (not the official Schematron), and the SAPI-SK client has **never been run against a real provider**.
@@ -9,6 +14,8 @@ Symfony bundle for [martive/einvoice](https://github.com/martivesro/einvoice): r
 ```bash
 composer require martive/einvoice-symfony
 ```
+
+It installs the core library, [martive/einvoice](https://packagist.org/packages/martive/einvoice) `^0.1`, with it.
 
 With Symfony Flex the bundle is enabled automatically. Without it, add it to `config/bundles.php`:
 
@@ -112,9 +119,9 @@ final readonly class OurRules implements RuleSet
 }
 ```
 
-**Your own country.** Any service implementing `Martive\EInvoice\Country\CountryProfile` is tagged `martive_einvoice.country_profile` and registered in the `CountryProfiles` registry with `CountryProfiles::with()`, after the library's built-in profiles: its rules run for invoices whose seller is in that country, and a profile for a country that already has one (e.g. `SK`) replaces it. How to write a profile is in the [core README](https://github.com/martivesro/einvoice#how-to-add-a-country).
+**Your own country.** Any service implementing `Martive\EInvoice\Country\CountryProfile` is tagged `martive_einvoice.country_profile` and registered in the `CountryProfiles` registry with `CountryProfiles::withAll()`, after the library's built-in profiles: its rules run for invoices whose seller is in that country, and a profile for a country that already has one (e.g. `SK`) replaces it. How to write a profile is in the [core README](https://github.com/martivesro/einvoice#how-to-add-a-country).
 
-A profile's rule set usually implements `RuleSet` and sits in `src/` too, so autoconfiguration tags it as well. To keep it from running for every invoice, the bundle does not append a tagged rule set whose class is the `rules()` of a registered profile (with the `peppol` preset). Without autoconfiguration, tag services yourself; the tags accept a `priority`.
+A profile's rule set implements `Martive\EInvoice\Country\CountryRuleSet` (a `RuleSet` that marks it as belonging to a profile) and usually sits in `src/` too, so autoconfiguration tags it as well. The bundle never appends a tagged rule set for which the core's `CountryRules::isCountryOnly()` is true, with either preset: its profile runs it for invoices from its country, appended it would run for every invoice. A rule set that implements plain `RuleSet` is appended for every invoice. Without autoconfiguration, tag services yourself; the tags accept a `priority`.
 
 ### Write
 
@@ -168,7 +175,7 @@ final class InboxPoller
 }
 ```
 
-The factory takes the HTTP client, the factories, the clock and the token store from the container (configured under `martive_einvoice.sapi`, see below). Every client it builds shares one token store, so clients for the same provider account reuse one access token. `ClientCredentials` hides the secret from `var_dump()` and exceptions never contain it.
+The bundle's `SapiClientFactory` is a container service around the core's `Martive\EInvoice\Country\Sk\Sapi\SapiClientFactory`, with the same `create()`, `createWithSecret()` and `tokenStore()`. It takes the HTTP client, the factories, the clock and the token store from the container (configured under `martive_einvoice.sapi`, see below). Every client it builds shares one token store, so clients for the same provider account reuse one access token. `ClientCredentials` hides the secret from `var_dump()` and exceptions never contain it.
 
 **Reading does not acknowledge.** Listing and fetching leave a document untouched; only `acknowledge()` tells the provider it was handed over. Acknowledge after storing it. Sending, errors and the rest of the client are described in the [core README](https://github.com/martivesro/einvoice#fetch-received-invoices-sapi-sk).
 

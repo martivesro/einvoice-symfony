@@ -37,13 +37,6 @@
         "symfony/cache": "Share SAPI-SK access tokens between processes with CacheTokenStore",
         "symfony/validator": "The EInvoice constraint for uploaded files and strings"
     },
-    "repositories": [
-        {
-            "type": "path",
-            "url": "../einvoice",
-            "options": {"versions": {"martive/einvoice": "0.1.0"}}
-        }
-    ],
     "autoload": {
         "psr-4": {"Martive\\EInvoiceBundle\\": "src/"}
     },

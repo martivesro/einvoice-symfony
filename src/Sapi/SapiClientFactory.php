@@ -7,8 +7,8 @@ namespace Martive\EInvoiceBundle\Sapi;
 use Martive\EInvoice\Country\Sk\ParticipantId;
 use Martive\EInvoice\Country\Sk\Sapi\ClientCredentials;
 use Martive\EInvoice\Country\Sk\Sapi\Exception\InvalidArgumentException;
-use Martive\EInvoice\Country\Sk\Sapi\InMemoryTokenStore;
 use Martive\EInvoice\Country\Sk\Sapi\SapiClient;
+use Martive\EInvoice\Country\Sk\Sapi\SapiClientFactory as CoreSapiClientFactory;
 use Martive\EInvoice\Country\Sk\Sapi\SapiOptions;
 use Martive\EInvoice\Country\Sk\Sapi\TokenStore;
 use Psr\Clock\ClockInterface;
@@ -25,28 +25,32 @@ use Psr\Http\Message\StreamFactoryInterface;
  * from the container; the base URL, the credentials and the participant come
  * from the caller. Every client built by one factory shares its token store,
  * so a second client for the same provider account reuses the token.
+ *
+ * A container service around the core's SapiClientFactory, which does the
+ * work.
  */
 final readonly class SapiClientFactory
 {
-    private TokenStore $tokenStore;
+    private CoreSapiClientFactory $factory;
 
     public function __construct(
-        private ClientInterface $httpClient,
-        private RequestFactoryInterface $requestFactory,
-        private StreamFactoryInterface $streamFactory,
-        private ?ClockInterface $clock = null,
+        ClientInterface $httpClient,
+        RequestFactoryInterface $requestFactory,
+        StreamFactoryInterface $streamFactory,
+        ?ClockInterface $clock = null,
         ?TokenStore $tokenStore = null,
     ) {
-        $this->tokenStore = $tokenStore ?? new InMemoryTokenStore();
+        $this->factory = new CoreSapiClientFactory($httpClient, $requestFactory, $streamFactory, $clock, $tokenStore);
     }
 
     /**
-     * @param string                $baseUrl     the provider's SAPI root including the "/sapi" prefix
-     * @param ParticipantId|string  $participant the company the client acts for: a ParticipantId,
-     *                                           "0245:<DIČ>", "iso6523-actorid-upis::0245:<DIČ>" or a bare DIČ
-     * @param SapiOptions|null      $options     provider differences; the SAPI-SK 1.0 defaults when null
+     * @param string               $baseUrl     the provider's SAPI root including the "/sapi" prefix
+     * @param ParticipantId|string $participant the company the client acts for: a ParticipantId,
+     *                                          "0245:<DIČ>", "iso6523-actorid-upis::0245:<DIČ>" or a bare DIČ
+     * @param SapiOptions|null     $options     provider differences; the SAPI-SK 1.0 defaults when null
      *
-     * @throws InvalidArgumentException the participant is not a Slovak Peppol participant or DIČ
+     * @throws InvalidArgumentException the participant is not a Slovak Peppol participant or DIČ,
+     *                                  or the base URL is not usable
      */
     public function create(
         string $baseUrl,
@@ -54,17 +58,29 @@ final readonly class SapiClientFactory
         ParticipantId|string $participant,
         ?SapiOptions $options = null,
     ): SapiClient {
-        return new SapiClient(
-            $baseUrl,
-            $credentials,
-            $participant instanceof ParticipantId ? $participant : self::participant($participant),
-            $this->httpClient,
-            $this->requestFactory,
-            $this->streamFactory,
-            $options ?? new SapiOptions(),
-            $this->tokenStore,
-            $this->clock,
-        );
+        return $this->factory->create($baseUrl, $credentials, $participant, $options);
+    }
+
+    /**
+     * create() with the client id and secret as plain strings.
+     *
+     * @throws InvalidArgumentException as create(), or the id or secret is empty
+     */
+    public function createWithSecret(
+        string $baseUrl,
+        string $clientId,
+        #[\SensitiveParameter]
+        string $clientSecret,
+        ParticipantId|string $participant,
+        ?SapiOptions $options = null,
+    ): SapiClient {
+        return $this->factory->createWithSecret($baseUrl, $clientId, $clientSecret, $participant, $options);
+    }
+
+    /** The store every client of this factory shares. */
+    public function tokenStore(): TokenStore
+    {
+        return $this->factory->tokenStore();
     }
 
     /**
@@ -74,14 +90,6 @@ final readonly class SapiClientFactory
      */
     public static function participant(string $value): ParticipantId
     {
-        $participant = \str_contains($value, ':') ? ParticipantId::parse($value) : ParticipantId::fromDic($value);
-        if ($participant === null) {
-            throw new InvalidArgumentException(\sprintf(
-                'The SAPI-SK participant "%s" is neither "0245:<DIČ>" nor a Slovak DIČ.',
-                \substr($value, 0, 64),
-            ));
-        }
-
-        return $participant;
+        return CoreSapiClientFactory::participant($value);
     }
 }

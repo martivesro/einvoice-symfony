@@ -284,7 +284,7 @@ final class MartiveEInvoiceBundle extends AbstractBundle
         $children->integerNode('max_document_bytes')
             ->info('Largest received document payload accepted, in bytes.')
             ->min(1)
-            ->defaultValue(SafeXml::DEFAULT_MAX_BYTES);
+            ->defaultValue(SapiOptions::DEFAULT_MAX_DOCUMENT_BYTES);
         $children->integerNode('max_response_bytes')
             ->info('Largest response body read, in bytes.')
             ->min(1)

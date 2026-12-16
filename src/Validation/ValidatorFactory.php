@@ -6,6 +6,7 @@ namespace Martive\EInvoiceBundle\Validation;
 
 use Martive\EInvoice\Country\CountryProfile;
 use Martive\EInvoice\Country\CountryProfiles;
+use Martive\EInvoice\Validation\CountryRules;
 use Martive\EInvoice\Validation\RuleSet;
 use Martive\EInvoice\Validation\Validator;
 
@@ -23,18 +24,13 @@ final class ValidatorFactory
     /**
      * The library's built-in profiles, then every tagged profile in tag
      * priority order. A profile for a country that already has one replaces
-     * it, exactly as CountryProfiles::with() does.
+     * it, as CountryProfiles::withAll() does.
      *
      * @param iterable<CountryProfile> $profiles
      */
     public static function countryProfiles(iterable $profiles): CountryProfiles
     {
-        $registry = CountryProfiles::builtIn();
-        foreach ($profiles as $profile) {
-            $registry = $registry->with($profile);
-        }
-
-        return $registry;
+        return CountryProfiles::builtIn()->withAll($profiles);
     }
 
     /**
@@ -57,19 +53,12 @@ final class ValidatorFactory
 
         // A country's rule set is often a service of its own too (it sits in
         // src/ and implements RuleSet, so autoconfiguration tags it). Its
-        // profile already runs it for invoices from that country; appending
-        // it as well would run it for every invoice. Skip those, unless the
-        // preset runs no country rules at all.
-        $countryRuleClasses = [];
-        foreach ($preset === self::PRESET_PEPPOL ? $profiles->countryCodes() : [] as $code) {
-            $profile = $profiles->for($code);
-            if ($profile !== null) {
-                $countryRuleClasses[$profile->rules()::class] = true;
-            }
-        }
+        // profile runs it for invoices from that country; appending it as
+        // well would run it for every invoice. The core marks such rule sets
+        // (Country\CountryRuleSet): skip them.
         $extra = [];
         foreach ($extraRuleSets as $ruleSet) {
-            if (!isset($countryRuleClasses[$ruleSet::class])) {
+            if (!CountryRules::isCountryOnly($ruleSet)) {
                 $extra[] = $ruleSet;
             }
         }
