@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [0.2.0] - unreleased
+## [0.2.0] - 2026-12-17
 
 For `martive/einvoice` 0.2. PHP 8.2 to 8.5, Symfony 6.4, 7.x and 8.x.
 
