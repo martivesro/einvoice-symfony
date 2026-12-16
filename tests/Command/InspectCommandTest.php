@@ -180,6 +180,7 @@ final class InspectCommandTest extends BundleTestCase
             'message' => 'The invoice total with VAT (BT-112) is 865.51, but total without VAT (BT-109) 730.00 + VAT (BT-110) 135.50 = 865.50.',
             'term' => 'BT-112',
             'location' => null,
+            'message_key' => 'BR-CO-15',
         ], $validation['findings']);
     }
 

@@ -9,7 +9,9 @@ use Martive\EInvoice\Exception\InvalidValueException;
 use Martive\EInvoice\Exception\MalformedXmlException;
 use Martive\EInvoice\Exception\UnsafeXmlException;
 use Martive\EInvoice\Reader\InvoiceReader;
+use Martive\EInvoice\Validation\Messages\MessageTranslator;
 use Martive\EInvoice\Validation\Validator;
+use Martive\EInvoiceBundle\Locale\CurrentLocale;
 use Symfony\Component\Validator\Constraint;
 use Symfony\Component\Validator\ConstraintValidator;
 use Symfony\Component\Validator\Exception\UnexpectedTypeException;
@@ -19,6 +21,9 @@ use Symfony\Component\Validator\Exception\UnexpectedValueException;
  * Checks the EInvoice constraint with the bundle's InvoiceReader and
  * Validator services, so the constraint follows the bundle configuration
  * (size limits, sanity rules, custom rule sets and country profiles).
+ *
+ * Finding messages are given in the current locale (CurrentLocale) through
+ * the bundle's MessageTranslator, in English where there is no translation.
  *
  * Violation messages never contain a file path or a library exception
  * message: an uploaded file's path is the server's temporary file.
@@ -30,6 +35,9 @@ final class EInvoiceValidator extends ConstraintValidator
         private readonly Validator $validator,
         /** Files larger than this are refused without reading them into memory: the larger of the reader's two limits. */
         private readonly int $maxFileBytes,
+        /** Translates finding messages; they stay English when null. */
+        private readonly ?MessageTranslator $messages = null,
+        private readonly ?CurrentLocale $currentLocale = null,
     ) {}
 
     public function validate(mixed $value, Constraint $constraint): void
@@ -71,12 +79,14 @@ final class EInvoiceValidator extends ConstraintValidator
         }
 
         $fatals = $this->validator->validate($invoice)->fatals();
+        $locale = $this->currentLocale?->get() ?? CurrentLocale::FALLBACK;
         foreach (\array_slice($fatals, 0, $constraint->maxFindings) as $finding) {
             $this->context->buildViolation($constraint->findingMessage)
                 ->setParameter('{{ rule }}', $finding->ruleId)
-                ->setParameter('{{ message }}', $finding->message)
+                ->setParameter('{{ message }}', $this->messages?->translate($finding, $locale) ?? $finding->message)
+                ->setParameter('{{ message_key }}', $finding->messageKey ?? '')
                 ->setParameter('{{ term }}', $finding->term ?? '')
-                ->setParameter('{{ location }}', $finding->location ?? '')
+                ->setParameter('{{ location }}', ($this->messages === null ? $finding->location : $this->messages->translateLocation($finding->location, $locale)) ?? '')
                 ->setCode(EInvoice::FATAL_FINDING_ERROR)
                 ->setCause($finding)
                 ->addViolation();

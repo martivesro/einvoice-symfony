@@ -8,9 +8,11 @@ use Martive\EInvoice\Exception\EInvoiceException;
 use Martive\EInvoice\Reader\InvoiceReader;
 use Martive\EInvoice\Reader\ReadResult;
 use Martive\EInvoice\Validation\Finding;
+use Martive\EInvoice\Validation\Messages\MessageTranslator;
 use Martive\EInvoice\Validation\Severity;
 use Martive\EInvoice\Validation\ValidationReport;
 use Martive\EInvoice\Validation\Validator;
+use Martive\EInvoiceBundle\Locale\CurrentLocale;
 use Symfony\Component\Console\Attribute\AsCommand;
 use Symfony\Component\Console\Command\Command;
 use Symfony\Component\Console\Input\InputArgument;
@@ -24,6 +26,10 @@ use Symfony\Component\Console\Style\SymfonyStyle;
  * validator finds: a quick way to check a received invoice, or a bug
  * report, without writing code. --format=json gives the same as JSON for
  * scripts.
+ *
+ * Findings are printed in the current locale (the translator's, which in a
+ * console command is framework.default_locale), or in the one --locale
+ * names; English where there is no translation.
  *
  * Exit code 1 when the file cannot be read, or with --validate when any
  * finding is fatal. Warnings alone do not fail.
@@ -39,6 +45,9 @@ final class InspectCommand extends Command
     public function __construct(
         private readonly InvoiceReader $reader,
         private readonly Validator $validator,
+        /** Translates finding messages; they stay English when null. */
+        private readonly ?MessageTranslator $messages = null,
+        private readonly ?CurrentLocale $currentLocale = null,
     ) {
         parent::__construct();
     }
@@ -48,7 +57,8 @@ final class InspectCommand extends Command
         $this
             ->addArgument('file', InputArgument::REQUIRED, 'Path to an e-invoice: UBL, CII, ISDOC, ISDOCX, or a PDF with an embedded invoice')
             ->addOption('validate', null, InputOption::VALUE_NONE, 'Also validate the invoice and list the findings; fails when any is fatal')
-            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'Output format: text or json', 'text');
+            ->addOption('format', null, InputOption::VALUE_REQUIRED, 'Output format: text or json', 'text')
+            ->addOption('locale', null, InputOption::VALUE_REQUIRED, 'Language of the finding messages, e.g. "sk" or "en"; default: the application\'s locale');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -61,6 +71,13 @@ final class InspectCommand extends Command
 
             return Command::INVALID;
         }
+        $locale = $input->getOption('locale');
+        if ($locale !== null && (!\is_string($locale) || \preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/', $locale) !== 1)) {
+            $io->error('The locale must be a language code such as "en", "sk" or "sk_SK".');
+
+            return Command::INVALID;
+        }
+        $locale ??= $this->currentLocale?->get() ?? CurrentLocale::FALLBACK;
         $json = $format === 'json';
 
         $bytes = \is_file($file) && \is_readable($file) ? \file_get_contents($file) : false;
@@ -79,11 +96,11 @@ final class InspectCommand extends Command
         $report = $input->getOption('validate') === true ? $this->validator->validate($result->invoice) : null;
 
         if ($json) {
-            $output->writeln(self::json(self::summary($result, $report)), OutputInterface::OUTPUT_RAW);
+            $output->writeln(self::json($this->summary($result, $report, $locale)), OutputInterface::OUTPUT_RAW);
         } else {
             $this->printSummary($io, $result);
             if ($report !== null) {
-                self::printReport($io, $report);
+                $this->printReport($io, $report, $locale);
             }
         }
 
@@ -119,7 +136,7 @@ final class InspectCommand extends Command
         );
     }
 
-    private static function printReport(SymfonyStyle $io, ValidationReport $report): void
+    private function printReport(SymfonyStyle $io, ValidationReport $report, string $locale): void
     {
         if (\count($report) === 0) {
             $io->success('No findings.');
@@ -132,7 +149,7 @@ final class InspectCommand extends Command
                 continue;
             }
             $io->section(\sprintf('%s (%d)', $severity === Severity::Fatal ? 'Fatal' : 'Warnings', \count($findings)));
-            $io->listing(\array_map(static fn(Finding $finding): string => (string) $finding, $findings));
+            $io->listing(\array_map(fn(Finding $finding): string => $this->messages?->describe($finding, $locale) ?? (string) $finding, $findings));
         }
         if ($report->isValid()) {
             $io->success('Valid: no fatal findings.');
@@ -142,7 +159,7 @@ final class InspectCommand extends Command
     }
 
     /** @return array<string, mixed> */
-    private static function summary(ReadResult $result, ?ValidationReport $report): array
+    private function summary(ReadResult $result, ?ValidationReport $report, string $locale): array
     {
         $invoice = $result->invoice;
         $totals = $invoice->totals;
@@ -173,12 +190,14 @@ final class InspectCommand extends Command
                 'valid' => $report->isValid(),
                 'fatal_count' => \count($report->fatals()),
                 'warning_count' => \count($report->warnings()),
-                'findings' => \array_map(static fn(Finding $finding): array => [
+                'findings' => \array_map(fn(Finding $finding): array => [
                     'rule_id' => $finding->ruleId,
                     'severity' => $finding->severity->value,
-                    'message' => $finding->message,
+                    'message' => $this->messages?->translate($finding, $locale) ?? $finding->message,
                     'term' => $finding->term,
-                    'location' => $finding->location,
+                    'location' => $this->messages === null ? $finding->location : $this->messages->translateLocation($finding->location, $locale),
+                    // The key of the message in the library's catalogues, for translating it yourself; null for a finding without one.
+                    'message_key' => $finding->messageKey,
                 ], $report->findings),
             ];
         }

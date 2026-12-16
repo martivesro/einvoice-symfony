@@ -8,6 +8,7 @@ use Martive\EInvoiceBundle\MartiveEInvoiceBundle;
 use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
 use Symfony\Component\Config\Loader\LoaderInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 use Symfony\Component\HttpKernel\Kernel;
 
 /**
@@ -23,12 +24,14 @@ final class TestKernel extends Kernel
      * @param array<string, mixed>                 $frameworkConfig merged over the defaults below
      * @param (\Closure(ContainerBuilder): void)|null $configure      registers the test's own services
      * @param string                               $variant         tells containers apart whose closures differ
+     * @param list<class-string<BundleInterface>>  $extraBundles    registered after this bundle, e.g. TwigBundle
      */
     public function __construct(
         private readonly array $bundleConfig = [],
         private readonly array $frameworkConfig = [],
         private readonly ?\Closure $configure = null,
         private readonly string $variant = '',
+        private readonly array $extraBundles = [],
     ) {
         parent::__construct('test', false);
     }
@@ -37,6 +40,9 @@ final class TestKernel extends Kernel
     {
         yield new FrameworkBundle();
         yield new MartiveEInvoiceBundle();
+        foreach ($this->extraBundles as $bundle) {
+            yield new $bundle();
+        }
     }
 
     public function registerContainerConfiguration(LoaderInterface $loader): void
@@ -70,7 +76,7 @@ final class TestKernel extends Kernel
     /** One cache per configuration, so kernels with different settings never share a container. */
     public function getCacheDir(): string
     {
-        return self::varDir() . '/cache/' . \md5(\serialize([$this->bundleConfig, $this->frameworkConfig, $this->variant]));
+        return self::varDir() . '/cache/' . \md5(\serialize([$this->bundleConfig, $this->frameworkConfig, $this->variant, $this->extraBundles]));
     }
 
     public function getLogDir(): string

@@ -9,7 +9,7 @@
     ],
     "require": {
         "php": ">=8.2",
-        "martive/einvoice": "^0.1",
+        "martive/einvoice": "^0.2",
         "symfony/config": "^6.4 || ^7.0 || ^8.0",
         "symfony/console": "^6.4 || ^7.0 || ^8.0",
         "symfony/dependency-injection": "^6.4 || ^7.0 || ^8.0",
@@ -28,14 +28,20 @@
         "symfony/clock": "^6.4 || ^7.0 || ^8.0",
         "symfony/framework-bundle": "^6.4 || ^7.0 || ^8.0",
         "symfony/http-client": "^6.4 || ^7.0 || ^8.0",
-        "symfony/validator": "^6.4 || ^7.0 || ^8.0"
+        "symfony/translation": "^6.4 || ^7.0 || ^8.0",
+        "symfony/twig-bundle": "^6.4 || ^7.0 || ^8.0",
+        "symfony/validator": "^6.4 || ^7.0 || ^8.0",
+        "twig/twig": "^3.12"
     },
     "suggest": {
         "symfony/http-client": "PSR-18 client for the SAPI-SK client (together with a PSR-17 implementation such as nyholm/psr7)",
         "nyholm/psr7": "PSR-17 factories for the SAPI-SK client",
         "symfony/clock": "PSR-20 clock for the SAPI-SK token expiry (the system clock is used otherwise)",
         "symfony/cache": "Share SAPI-SK access tokens between processes with CacheTokenStore",
-        "symfony/validator": "The EInvoice constraint for uploaded files and strings"
+        "symfony/validator": "The EInvoice constraint for uploaded files and strings",
+        "symfony/translation": "Validation messages and the HTML view in the request locale (the translator locale); English otherwise",
+        "twig/twig": "The einvoice_html() and einvoice_stylesheet() Twig functions (with symfony/twig-bundle)",
+        "ext-openssl": "Check the signatures of Peppol SMP answers in the ParticipantLookup service"
     },
     "autoload": {
         "psr-4": {"Martive\\EInvoiceBundle\\": "src/"}
@@ -49,6 +55,11 @@
         "cs": "php-cs-fixer check --diff",
         "cs-fix": "php-cs-fixer fix",
         "check": ["@cs", "@stan", "@test"]
+    },
+    "extra": {
+        "branch-alias": {
+            "dev-main": "0.2.x-dev"
+        }
     },
     "config": {
         "sort-packages": true
