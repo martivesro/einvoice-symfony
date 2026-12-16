@@ -8,6 +8,7 @@ use Martive\EInvoiceBundle\Tests\App\TestKernel;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\Filesystem\Filesystem;
+use Symfony\Component\HttpKernel\Bundle\BundleInterface;
 
 /**
  * Boots TestKernel with a given bundle configuration and cleans up after.
@@ -44,15 +45,17 @@ abstract class BundleTestCase extends TestCase
      * @param array<string, mixed>                 $bundleConfig
      * @param array<string, mixed>                 $frameworkConfig
      * @param (\Closure(ContainerBuilder): void)|null $configure
+     * @param list<class-string<BundleInterface>>  $extraBundles
      */
     protected function bootKernel(
         array $bundleConfig = [],
         array $frameworkConfig = [],
         ?\Closure $configure = null,
         string $variant = '',
+        array $extraBundles = [],
     ): TestKernel {
         $this->exceptionHandlerBeforeBoot = self::currentExceptionHandler();
-        $this->kernel = new TestKernel($bundleConfig, $frameworkConfig, $configure, $variant);
+        $this->kernel = new TestKernel($bundleConfig, $frameworkConfig, $configure, $variant, $extraBundles);
         $this->kernel->boot();
 
         return $this->kernel;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Martive\EInvoiceBundle\Tests\Validation;
 
+use Martive\EInvoice\Country\CountryProfiles;
+use Martive\EInvoice\Validation\Finding;
 use Martive\EInvoice\Validation\Validator;
 use Martive\EInvoiceBundle\MartiveEInvoiceBundle;
 use Martive\EInvoiceBundle\Tests\App\ExtraRules;
@@ -29,7 +31,46 @@ final class ValidatorServiceTest extends BundleTestCase
             \array_map(static fn($set): string => $set->id(), Validator::default()->ruleSets()),
             \array_map(static fn($set): string => $set->id(), $services->validator->ruleSets()),
         );
-        self::assertSame(['SK'], $services->countryProfiles->countryCodes());
+        self::assertSame(CountryProfiles::builtIn()->countryCodes(), $services->countryProfiles->countryCodes());
+        self::assertSame(['SK', 'BE', 'DK', 'DE'], $services->countryProfiles->countryCodes());
+    }
+
+    /**
+     * Core 0.2 routes a document that claims XRechnung (BT-24) to the
+     * XRechnung rules instead of the Peppol rules, whatever the seller's
+     * country, when PeppolRules gets the country profiles. The bundle's
+     * validator, built from its own CountryProfiles service, must do the same.
+     */
+    public function testAnXRechnungDocumentIsValidatedLikeTheLibraryDefault(): void
+    {
+        $services = $this->services();
+        $invoice = $services->reader->read(self::fixture('de-xrechnung.xml'))->invoice;
+        self::assertStringContainsString('xrechnung', (string) $invoice->customizationId);
+
+        $bundle = $services->validator->validate($invoice);
+        $library = Validator::default()->validate($invoice);
+
+        $describe = static fn(Finding $f): string => $f->severity->value . ' ' . $f;
+        self::assertSame(\array_map($describe, $library->findings), \array_map($describe, $bundle->findings));
+        self::assertTrue($bundle->isValid(), \implode("\n", \array_map($describe, $bundle->findings)));
+    }
+
+    public function testXRechnungRulesReplaceThePeppolRulesForADocumentThatClaimsXRechnung(): void
+    {
+        $services = $this->services();
+        // Without a buyer reference (BT-10), XRechnung reports BR-DE-15; the
+        // Peppol BIS rules on their own would report PEPPOL-EN16931-R004 instead.
+        $invoice = $services->reader->read(\preg_replace('#<cbc:BuyerReference>[^<]*</cbc:BuyerReference>#', '', self::fixture('de-xrechnung.xml')) ?? '')->invoice;
+        self::assertNull($invoice->buyerReference);
+
+        $report = $services->validator->validate($invoice);
+
+        self::assertTrue($report->hasRule('BR-DE-15'), \implode(', ', $report->ruleIds()));
+        self::assertFalse($report->hasRule('PEPPOL-EN16931-R004'));
+        self::assertSame(
+            \array_map(static fn(Finding $f): string => (string) $f, Validator::default()->validate($invoice)->findings),
+            \array_map(static fn(Finding $f): string => (string) $f, $report->findings),
+        );
     }
 
     public function testFatalFindingsMakeTheReportInvalid(): void
@@ -93,7 +134,7 @@ final class ValidatorServiceTest extends BundleTestCase
         $report = $services->validator->validate($invoice);
 
         self::assertCount(1, $report->forRule('APP-002'));
-        self::assertSame(['SK', 'CZ'], $services->countryProfiles->countryCodes());
+        self::assertSame([...CountryProfiles::builtIn()->countryCodes(), 'CZ'], $services->countryProfiles->countryCodes());
         self::assertFalse($report->hasRule('APP-CZ-001'), 'Czech rules run for Czech sellers only.');
     }
 

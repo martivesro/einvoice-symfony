@@ -70,7 +70,12 @@ final class EInvoice extends Constraint
 
     public string $invalidValueMessage;
 
-    /** Parameters: {{ rule }}, {{ message }}, {{ term }}, {{ location }}. */
+    /**
+     * Parameters: {{ rule }}, {{ message }} and {{ location }} (both in the
+     * current locale, English where there is no translation), {{ term }},
+     * {{ message_key }} (the key of the message in the library's catalogues,
+     * empty for a finding without one).
+     */
     public string $findingMessage;
 
     /** Parameter: {{ count }}, the fatal findings not reported one by one. */

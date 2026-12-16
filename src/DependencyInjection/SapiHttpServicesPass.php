@@ -5,16 +5,13 @@ declare(strict_types=1);
 namespace Martive\EInvoiceBundle\DependencyInjection;
 
 use Psr\Clock\ClockInterface;
-use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
-use Psr\Http\Message\ResponseFactoryInterface;
 use Psr\Http\Message\StreamFactoryInterface;
 use Symfony\Component\DependencyInjection\Compiler\CompilerPassInterface;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Definition;
 use Symfony\Component\DependencyInjection\Exception\LogicException;
 use Symfony\Component\DependencyInjection\Reference;
-use Symfony\Component\HttpClient\Psr18Client;
 
 /**
  * Gives every SapiClientFactory definition its HTTP services, once every
@@ -36,8 +33,6 @@ use Symfony\Component\HttpClient\Psr18Client;
 final class SapiHttpServicesPass implements CompilerPassInterface
 {
     public const TAG = 'martive_einvoice.sapi_client_factory';
-
-    private const INSTALL_HINT = 'Install a PSR-18 client and PSR-17 factories, for example "composer require symfony/http-client nyholm/psr7", or set "martive_einvoice.sapi.%s" to the id of a service that implements %s.';
 
     public function process(ContainerBuilder $container): void
     {
@@ -63,22 +58,17 @@ final class SapiHttpServicesPass implements CompilerPassInterface
      */
     private function wire(ContainerBuilder $container, Definition $definition, array $settings): ?string
     {
-        $httpClient = $settings['http_client'] !== '' ? $settings['http_client'] : ClientInterface::class;
-        if (!$container->has($httpClient)) {
-            return \sprintf('No PSR-18 HTTP client is available (no service "%s"). ', $httpClient)
-                . \sprintf(self::INSTALL_HINT, 'http_client', ClientInterface::class);
+        $client = HttpServices::client($container, $settings['http_client'], 'sapi.');
+        if (\is_string($client)) {
+            return $client;
         }
-        $httpClass = self::classOf($container, $httpClient);
-        if ($httpClass === Psr18Client::class && !self::symfonyPsr18ClientCanWork($container)) {
-            return 'Symfony\'s Psr18Client needs a PSR-17 implementation, and none is installed. '
-                . \sprintf(self::INSTALL_HINT, 'http_client', ClientInterface::class);
-        }
+        [$httpClient, $httpClass] = $client;
 
         $arguments = [new Reference($httpClient)];
         foreach (['request_factory' => RequestFactoryInterface::class, 'stream_factory' => StreamFactoryInterface::class] as $key => $interface) {
-            $factory = self::factory($container, $settings[$key], $interface, $httpClient, $httpClass);
+            $factory = HttpServices::factory($container, $settings[$key], $interface, $httpClient, $httpClass);
             if ($factory === null) {
-                return \sprintf('No PSR-17 %s is available. ', $interface) . \sprintf(self::INSTALL_HINT, $key, $interface);
+                return \sprintf('No PSR-17 %s is available. ', $interface) . \sprintf(HttpServices::INSTALL_HINT, 'sapi.' . $key, $interface);
             }
             $arguments[] = new Reference($factory);
         }
@@ -93,37 +83,6 @@ final class SapiHttpServicesPass implements CompilerPassInterface
         $definition->setArguments($arguments);
 
         return null;
-    }
-
-    /** @param class-string $interface */
-    private static function factory(ContainerBuilder $container, string $configured, string $interface, string $httpClient, ?string $httpClass): ?string
-    {
-        if ($configured !== '') {
-            return $configured;
-        }
-        if ($container->has($interface)) {
-            return $interface;
-        }
-        if ($httpClass !== null && \is_a($httpClass, $interface, true)) {
-            return $httpClient;
-        }
-
-        return null;
-    }
-
-    /** Psr18Client finds its response and stream factories itself, or throws at runtime when it cannot. */
-    private static function symfonyPsr18ClientCanWork(ContainerBuilder $container): bool
-    {
-        return ($container->has(ResponseFactoryInterface::class) && $container->has(StreamFactoryInterface::class))
-            || \class_exists('Nyholm\\Psr7\\Factory\\Psr17Factory')
-            || \class_exists('Http\\Discovery\\Psr17Factory');
-    }
-
-    private static function classOf(ContainerBuilder $container, string $id): ?string
-    {
-        $class = $container->getParameterBag()->resolveValue($container->findDefinition($id)->getClass());
-
-        return \is_string($class) && \class_exists($class) ? $class : null;
     }
 
     /**
