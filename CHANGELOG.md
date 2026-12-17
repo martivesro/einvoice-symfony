@@ -54,5 +54,6 @@ First release. Requires `martive/einvoice` `^0.1` from Packagist.
 - `EInvoice` validation constraint for strings and files (`\SplFileInfo`, `UploadedFile`), when symfony/validator is installed: options `validate`, `maxFindings` and one message and error code per reader exception and for findings.
 - `einvoice:inspect` console command, printing a summary of a file; `--validate` lists the findings and fails on a fatal one; `--format=json` prints a machine-readable summary.
 
-[Unreleased]: https://github.com/martivesro/einvoice-symfony/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/martivesro/einvoice-symfony/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/martivesro/einvoice-symfony/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/martivesro/einvoice-symfony/releases/tag/v0.1.0
