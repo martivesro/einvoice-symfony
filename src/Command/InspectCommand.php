@@ -72,6 +72,9 @@ final class InspectCommand extends Command
             return Command::INVALID;
         }
         $locale = $input->getOption('locale');
+        // Wider than the core's Catalogue::isLocale() (one subtag at most) on
+        // purpose: Symfony locales such as "sr_Latn_RS" are accepted, and
+        // MessageTranslator falls back from them to their language.
         if ($locale !== null && (!\is_string($locale) || \preg_match('/^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})*$/', $locale) !== 1)) {
             $io->error('The locale must be a language code such as "en", "sk" or "sk_SK".');
 

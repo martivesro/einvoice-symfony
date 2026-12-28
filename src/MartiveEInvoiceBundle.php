@@ -120,12 +120,12 @@ final class MartiveEInvoiceBundle extends AbstractBundle
 
         $messages = $children->arrayNode('messages')->addDefaultsIfNotSet()->children();
         $messages->arrayNode('catalogue_dirs')
-            ->info('Directories of your own message catalogues (one <locale>.php per locale, returning key => template), added in order on top of the library\'s: a later one wins where two have a key. See the library\'s docs/messages.md.')
+            ->info('Directories of your own message catalogues (one <locale>.php per locale, nothing but a plain array of key => template; other files are not read), added in order on top of the library\'s: a later one wins where two have a key. See the library\'s docs/messages.md.')
             ->scalarPrototype()->cannotBeEmpty()->end();
 
         $html = $children->arrayNode('html')->addDefaultsIfNotSet()->children();
         $html->scalarNode('labels_dir')
-            ->info('A directory of label files of your own for the HTML view (<locale>.php, see the library\'s src/Render/translations/en.php), searched before the built-in ones.')
+            ->info('A directory of label files of your own for the HTML view (<locale>.php, a plain array of labels, see the library\'s src/Render/translations/en.php), searched before the built-in ones.')
             ->cannotBeEmpty()
             ->defaultNull();
 
@@ -198,7 +198,11 @@ final class MartiveEInvoiceBundle extends AbstractBundle
             ->args([\array_values(self::array(self::array($config, 'messages'), 'catalogue_dirs'))]);
 
         $services->set(HtmlRendererFactory::class)
-            ->args([new Reference(CurrentLocale::class), self::nullableString(self::array($config, 'html'), 'labels_dir')]);
+            ->args([
+                new Reference(CurrentLocale::class),
+                self::nullableString(self::array($config, 'html'), 'labels_dir'),
+                new Reference(MessageTranslator::class),
+            ]);
 
         if (\class_exists(AbstractExtension::class)) {
             $services->set(EInvoiceExtension::class)

@@ -17,7 +17,7 @@ use Martive\EInvoice\Validation\Messages\MessageTranslator;
  */
 final class MessageTranslatorFactory
 {
-    /** @param list<string> $directories each holds one <locale>.php file per locale, returning key => template */
+    /** @param list<string> $directories each holds one <locale>.php file per locale, a plain array of key => template (Catalogue::fromDirectory()) */
     public static function create(array $directories): MessageTranslator
     {
         $translator = new MessageTranslator();

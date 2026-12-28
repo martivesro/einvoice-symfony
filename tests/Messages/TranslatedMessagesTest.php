@@ -6,6 +6,7 @@ namespace Martive\EInvoiceBundle\Tests\Messages;
 
 use Martive\EInvoice\Reader\InvoiceReader;
 use Martive\EInvoice\Validation\Finding;
+use Martive\EInvoice\Validation\Messages\MessageException;
 use Martive\EInvoice\Validation\Validator;
 use Martive\EInvoiceBundle\Tests\App\FeaturesHolder;
 use Martive\EInvoiceBundle\Tests\App\ValidatorHolder;
@@ -29,7 +30,14 @@ final class TranslatedMessagesTest extends BundleTestCase
 
     private const GERMAN = 'Der Gesamtbetrag mit Umsatzsteuer (BT-112) ist 865.51, erwartet 865.50.';
 
+    /** The library's own German, without a catalogue of the application. */
+    private const GERMAN_BUILT_IN = 'Der Rechnungsgesamtbetrag einschließlich Umsatzsteuer (BT-112) stimmt nicht: im Dokument 865.51, aber Gesamtbetrag ohne Umsatzsteuer (BT-109) 730.00 + Umsatzsteuer (BT-110) 135.50 = 865.50.';
+
+    private const DANISH = 'Fakturabeløbet med moms (BT-112) er 865.51, men beløb uden moms (BT-109) 730.00 + moms (BT-110) 135.50 = 865.50.';
+
     private const SLOVAK_APP = ['default_locale' => 'sk', 'translator' => ['enabled' => true]];
+
+    private const GERMAN_APP = ['default_locale' => 'de', 'translator' => ['enabled' => true]];
 
     public function testTheTranslatorKnowsTheBuiltInCatalogues(): void
     {
@@ -41,6 +49,16 @@ final class TranslatedMessagesTest extends BundleTestCase
         self::assertSame(self::ENGLISH, $messages->translate($finding, 'fr'));
     }
 
+    public function testGermanAndDanishNeedNoCatalogueOfYourOwn(): void
+    {
+        $messages = $this->features()->messages;
+        $finding = self::wrongTotal();
+
+        self::assertSame(self::GERMAN_BUILT_IN, $messages->translate($finding, 'de'));
+        self::assertSame(self::GERMAN_BUILT_IN, $messages->translate($finding, 'de_AT'));
+        self::assertSame(self::DANISH, $messages->translate($finding, 'da'));
+    }
+
     public function testCatalogueDirectoriesAreAddedOnTop(): void
     {
         $messages = $this->features(['messages' => ['catalogue_dirs' => [__DIR__ . '/../Fixtures/messages']]])->messages;
@@ -48,6 +66,41 @@ final class TranslatedMessagesTest extends BundleTestCase
 
         self::assertSame(self::GERMAN, $messages->translate($finding, 'de'));
         self::assertSame(self::SLOVAK, $messages->translate($finding, 'sk'));
+    }
+
+    public function testOnlyPlainArrayCatalogueFilesAreRead(): void
+    {
+        $dir = self::temporaryDirectory();
+        // Not named after a locale: never read, so its code never runs.
+        \file_put_contents($dir . '/helpers.php', "<?php \\touch(__DIR__ . '/helpers-ran');");
+        \file_put_contents($dir . '/de.php', "<?php\n\ndeclare(strict_types=1);\n\n// German.\nreturn ['BR-CO-15' => 'Eigene ' . 'Meldung.'];\n");
+        try {
+            $message = $this->features(['messages' => ['catalogue_dirs' => [$dir]]])->messages->translate(self::wrongTotal(), 'de');
+            self::assertFileDoesNotExist($dir . '/helpers-ran');
+        } finally {
+            self::removeDirectory($dir);
+        }
+
+        self::assertSame('Eigene Meldung.', $message);
+    }
+
+    public function testACatalogueFileWithCodeIsRefusedAndNeverRun(): void
+    {
+        $dir = self::temporaryDirectory();
+        \file_put_contents($dir . '/de.php', "<?php \\touch(__DIR__ . '/de-ran'); return ['BR-CO-15' => 'Meldung'];");
+        $refused = false;
+        try {
+            // The catalogues are read when the MessageTranslator service is created.
+            $this->features(['messages' => ['catalogue_dirs' => [$dir]]]);
+        } catch (MessageException) {
+            $refused = true;
+        } finally {
+            $ran = \is_file($dir . '/de-ran');
+            self::removeDirectory($dir);
+        }
+
+        self::assertTrue($refused, 'A catalogue file with code is refused.');
+        self::assertFalse($ran, 'A catalogue file with code is never run.');
     }
 
     public function testACatalogueDirectoryIsNotReadWhenTheContainerIsBuilt(): void
@@ -69,6 +122,20 @@ final class TranslatedMessagesTest extends BundleTestCase
             $messages[] = (string) $violation->getMessage();
         }
         self::assertContains('BR-CO-15|BR-CO-15|' . self::SLOVAK, $messages);
+    }
+
+    public function testTheConstraintSpeaksGermanWithoutACatalogueOfYourOwn(): void
+    {
+        $violations = $this->validator([], self::GERMAN_APP)->validate(self::fixture('invoice-wrong-total.xml'), new EInvoice(
+            validate: true,
+            findingMessage: '{{ rule }}|{{ message }}',
+        ));
+
+        $messages = [];
+        foreach ($violations as $violation) {
+            $messages[] = (string) $violation->getMessage();
+        }
+        self::assertContains('BR-CO-15|' . self::GERMAN_BUILT_IN, $messages);
     }
 
     public function testTheConstraintStaysEnglishInAnEnglishApplication(): void
@@ -104,6 +171,15 @@ final class TranslatedMessagesTest extends BundleTestCase
         self::assertStringContainsString('[BR-CO-15] ' . self::ENGLISH, self::unwrapped($tester));
     }
 
+    public function testTheCommandPrintsDanishWithoutACatalogueOfYourOwn(): void
+    {
+        $tester = $this->tester();
+
+        $tester->execute(['file' => self::path('invoice-wrong-total.xml'), '--validate' => true, '--locale' => 'da']);
+
+        self::assertStringContainsString('[BR-CO-15] ' . self::DANISH, self::unwrapped($tester));
+    }
+
     public function testJsonHasTheTranslatedMessageAndItsKey(): void
     {
         $tester = $this->tester(['messages' => ['catalogue_dirs' => [__DIR__ . '/../Fixtures/messages']]]);
@@ -133,6 +209,16 @@ final class TranslatedMessagesTest extends BundleTestCase
         $tester->execute(['file' => self::path('invoice-wrong-total.xml'), '--validate' => true, '--locale' => 'fr']);
 
         self::assertStringContainsString('[BR-CO-15] ' . self::ENGLISH, self::unwrapped($tester));
+    }
+
+    public function testALocaleWithScriptAndRegionUsesItsLanguage(): void
+    {
+        $tester = $this->tester();
+
+        $status = $tester->execute(['file' => self::path('invoice-wrong-total.xml'), '--validate' => true, '--locale' => 'de_Latn_DE']);
+
+        self::assertSame(Command::FAILURE, $status);
+        self::assertStringContainsString('[BR-CO-15] ' . self::GERMAN_BUILT_IN, self::unwrapped($tester));
     }
 
     public function testRejectsALocaleThatIsNotALanguageCode(): void
@@ -198,6 +284,23 @@ final class TranslatedMessagesTest extends BundleTestCase
     private static function fixture(string $name): string
     {
         return (string) \file_get_contents(self::path($name));
+    }
+
+    private static function temporaryDirectory(): string
+    {
+        $dir = \sys_get_temp_dir() . '/einvoice-catalogues-' . \bin2hex(\random_bytes(4));
+        \mkdir($dir);
+
+        return $dir;
+    }
+
+    private static function removeDirectory(string $dir): void
+    {
+        $files = \glob($dir . '/*');
+        foreach ($files === false ? [] : $files as $file) {
+            \unlink($file);
+        }
+        \rmdir($dir);
     }
 
     /** SymfonyStyle wraps long messages to the terminal width. */
