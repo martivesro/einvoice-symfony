@@ -19,7 +19,7 @@ Laravel users have [martive/einvoice-laravel](https://github.com/martivesro/einv
 composer require martive/einvoice-symfony
 ```
 
-It installs the core library, [martive/einvoice](https://packagist.org/packages/martive/einvoice) `^0.2`, with it. Symfony 6.4, 7.x or 8.x, PHP 8.2 to 8.5 ([Supported versions](#supported-versions)). Upgrading from 0.1: see [CHANGELOG.md](CHANGELOG.md#020---2026-12-17).
+It installs the core library, [martive/einvoice](https://packagist.org/packages/martive/einvoice) `^0.3`, with it. Symfony 6.4, 7.x or 8.x, PHP 8.2 to 8.5 ([Supported versions](#supported-versions)). Upgrading from 0.2: see [CHANGELOG.md](CHANGELOG.md#030---2026-12-28).
 
 With Symfony Flex the bundle is enabled automatically. Without it, add it to `config/bundles.php`:
 
@@ -84,7 +84,7 @@ Every service is private; type-hint the class and autowiring does the rest.
 | `Martive\EInvoice\Writer\Pdf\FacturXWriter` | Turns a PDF/A into a Factur-X / ZUGFeRD hybrid (experimental) |
 | `Martive\EInvoice\Validation\Messages\MessageTranslator` | Finding messages in other languages, with your own catalogues |
 | `Martive\EInvoiceBundle\Locale\CurrentLocale` | The locale messages and the HTML view use: the translator's, else the request's, else `en` |
-| `Martive\EInvoiceBundle\Render\HtmlRendererFactory` | The library's `HtmlRenderer` for the current locale |
+| `Martive\EInvoiceBundle\Render\HtmlRendererFactory` | The library's `HtmlRenderer` for the current locale, with the findings translated by the `MessageTranslator` service |
 | `Martive\EInvoice\Peppol\Lookup\ParticipantLookup` | Can a participant receive over Peppol, and through which access point |
 | `Martive\EInvoiceBundle\Sapi\SapiClientFactory` | Builds SAPI-SK clients at runtime (multi-tenant) |
 | `Martive\EInvoice\Country\Sk\Sapi\SapiClient` | Only when a default client is configured; named clients autowire by argument name |
@@ -173,7 +173,7 @@ $xml = $writer->write($invoice);              // UBL Invoice, or CreditNote for 
 $cii = $writer->write($invoice, Format::Cii); // UN/CEFACT CII D16B, EN 16931 syntax
 ```
 
-Validate before writing: the writer writes the model as it is and throws `UnwritableInvoiceException` instead of dropping a term the format has no place for. Build invoices with the core's `Martive\EInvoice\Builder\InvoiceBuilder` (see the [core README](https://github.com/martivesro/einvoice#build-an-invoice)). `writer.pretty_print: true` indents the output. CII gets the invoice's own specification identifier (BT-24), else EN 16931; `writer.cii_guideline_id` writes another one into every CII document, for a CIUS or profile. UBL is not affected by it.
+Validate before writing: the writer writes the model as it is and never invents a value, so an incomplete model gives an incomplete document. An invoice without lines (Factur-X MINIMUM and BASIC WL) or with a payment means without a code is written to UBL as it is and is then not valid UBL (BR-16, BR-49); write such documents as CII. Where UBL needs a value EN 16931 defines, the writer derives it: a price discount next to a gross price (BT-148) is written as gross minus net price. The writer throws `UnwritableInvoiceException` instead of dropping a term the format has no place for, and for a gross price below the net price, which would need a negative discount (details in the core's [docs/formats.md](https://github.com/martivesro/einvoice/blob/main/docs/formats.md#writing-ubl-from-another-format)). Build invoices with the core's `Martive\EInvoice\Builder\InvoiceBuilder` (see the [core README](https://github.com/martivesro/einvoice#build-an-invoice)). `writer.pretty_print: true` indents the output. CII gets the invoice's own specification identifier (BT-24), else EN 16931; `writer.cii_guideline_id` writes another one into every CII document, for a CIUS or profile. UBL is not affected by it.
 
 **Factur-X / ZUGFeRD** (experimental in the library: its API may change in a minor release). `FacturXWriter` embeds the invoice as CII into a PDF that is already PDF/A, and returns the hybrid:
 
@@ -190,7 +190,7 @@ It refuses encrypted, signed and non-PDF/A input (`UnsupportedPdfException`). `f
 
 ## Messages in the user's language
 
-Every finding of the library's rules carries its message as a key and parameters (`Finding::$messageKey`, `$parameters`) next to the English text. The `MessageTranslator` service puts it into another language: the library has English and Slovak for every rule, Danish and German for those countries' rules; anything without a translation stays English (see the core's [docs/messages.md](https://github.com/martivesro/einvoice/blob/main/docs/messages.md)).
+Every finding of the library's rules carries its message as a key and parameters (`Finding::$messageKey`, `$parameters`) next to the English text. The `MessageTranslator` service puts it into another language: the library has English (`en`), Czech (`cs`), Danish (`da`), German (`de`) and Slovak (`sk`) for every rule (EN 16931, Peppol, the `MRT-` checks and the Slovak, Danish and German rules, XRechnung included). A regional locale uses its language (`de_AT` is German), and anything without a translation stays English (see the core's [docs/messages.md](https://github.com/martivesro/einvoice/blob/main/docs/messages.md)).
 
 ```php
 // $messages: the autowired Martive\EInvoice\Validation\Messages\MessageTranslator
@@ -202,9 +202,9 @@ foreach ($report as $finding) {
 $report->messages($locale->get(), $messages);        // list<string>
 ```
 
-`CurrentLocale::get()` is the translator's locale (Symfony sets it from the request), else the current request's locale, else `en`. In a console command it is `framework.default_locale`. The `EInvoice` constraint and `einvoice:inspect` use it.
+`CurrentLocale::get()` is the translator's locale (Symfony sets it from the request), else the current request's locale, else `en`. In a console command it is `framework.default_locale`. The `EInvoice` constraint, `einvoice:inspect`, `HtmlRendererFactory` and the `einvoice_html()` Twig function use it.
 
-Add a language or reword a message with catalogue directories of your own: one `<locale>.php` file per locale, returning `key => template`. They are added on top of the library's in the order given; a later directory wins where two have a key. Only `<locale>.php` files belong there: every `.php` file in the directory is loaded.
+Add a language or reword a message with catalogue directories of your own: one `<locale>.php` file per locale (`de.php`, `pt_BR.php`, `de-AT.php`), returning `key => template`. They are added on top of the library's in the order given; a later directory wins where two have a key. They also apply to the findings in the [HTML view](#html-view). Only the files named after a locale are read; other `.php` files in the directory are ignored. A catalogue file must be nothing but `return ['key' => 'template', …];` with constant strings (joined with `.` if you like), optionally after `declare(strict_types=1);` and comments. It is checked before it is included: a file with any other code (a function call, a constant, `array()`, a variable) is never run, and using the `MessageTranslator` then throws the core's `MessageException`.
 
 ```yaml
 martive_einvoice:
@@ -223,7 +223,7 @@ The files are read when the service is first used, not when the container is bui
 
 ## HTML view
 
-The library's `HtmlRenderer` shows an invoice as a self-contained HTML page or as a fragment to embed, optionally with the validation findings. Every value is escaped for its context; the output has no script, no inline style attribute and no external resource. `HtmlRendererFactory` gives it in the current locale (labels in English and Slovak; any other locale gets English):
+The library's `HtmlRenderer` shows an invoice as a self-contained HTML page or as a fragment to embed, optionally with the validation findings. Every value is escaped for its context; the output has no script, no inline style attribute and no external resource. `HtmlRendererFactory` gives it in the current locale: labels in English, Czech, Danish, German and Slovak (a regional locale uses its language; any other locale gets English labels), and the findings of a report in the same language, through the bundle's `MessageTranslator` service, so your [catalogue directories](#messages-in-the-users-language) apply too (a finding without a translation stays English):
 
 ```php
 // $renderers: the autowired Martive\EInvoiceBundle\Render\HtmlRendererFactory
@@ -231,7 +231,7 @@ $page = $renderers->create()->render($invoice, $report);        // a complete pa
 $fragment = $renderers->create('sk')->renderFragment($invoice); // <article class="einvoice">
 ```
 
-`html.labels_dir` names a directory of label files of your own (`<locale>.php`, the keys of the library's `src/Render/translations/en.php`; include `'@lang' => 'fr'`), searched before the built-in ones. The findings in the view are shown in English: the library's renderer takes no message translator.
+`html.labels_dir` names a directory of label files of your own (`<locale>.php`, the keys of the library's `src/Render/translations/en.php`; include `'@lang' => 'fr'`), searched before the built-in ones. A label file is read under the same rule as a catalogue file: nothing but a plain array, else `create()` throws the core's `UnknownLocaleException` and the file is never run.
 
 **Twig.** With Twig installed, two functions:
 
@@ -478,7 +478,7 @@ Fatal (2)
 
 `--format=json` prints the same as JSON (snake_case keys, amounts as exact decimal strings, `validation` with `valid`, `fatal_count`, `warning_count` and `findings` when `--validate` is given; `{"error": "..."}` when the file cannot be read). Each finding has `rule_id`, `severity`, `message`, `term`, `location` and `message_key`.
 
-Findings are printed in the [current locale](#messages-in-the-users-language), which in a console command is `framework.default_locale`; `--locale=sk` (or `en`, `sk_SK`, …) picks another. Scripts that compare messages should pass `--locale=en`, or better read `message_key`.
+Findings are printed in the [current locale](#messages-in-the-users-language), which in a console command is `framework.default_locale`; `--locale=de` (or `cs`, `da`, `en`, `sk`, `sk_SK`, …) picks another; a language without a translation gives English. Scripts that compare messages should pass `--locale=en`, or better read `message_key`.
 
 Exit code 1 when the file cannot be read, or with `--validate` when any finding is fatal; warnings alone exit 0. An unknown `--format` exits 2. (The core's `vendor/bin/einvoice` exits 2 for an unreadable file.)
 
@@ -554,7 +554,7 @@ martive_einvoice:
 |---|---|
 | PHP | 8.2 to 8.5 |
 | Symfony | 6.4, 7.x, 8.x (8.x needs PHP 8.4 or newer) |
-| martive/einvoice | 0.2.x (bundle 0.2); 0.1.x needs bundle 0.1 |
+| martive/einvoice | 0.3.x (bundle 0.3); 0.2.x needs bundle 0.2, 0.1.x bundle 0.1 |
 | Twig (optional) | 3.12 or newer |
 
 CI runs the tests on every supported PHP and Symfony 6.4 / 7.4 / 8 combination, plus a run with the lowest allowed dependencies.
