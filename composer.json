@@ -9,7 +9,7 @@
     ],
     "require": {
         "php": ">=8.2",
-        "martive/einvoice": "^0.2",
+        "martive/einvoice": "^0.3",
         "symfony/config": "^6.4 || ^7.0 || ^8.0",
         "symfony/console": "^6.4 || ^7.0 || ^8.0",
         "symfony/dependency-injection": "^6.4 || ^7.0 || ^8.0",
@@ -39,7 +39,7 @@
         "symfony/clock": "PSR-20 clock for the SAPI-SK token expiry (the system clock is used otherwise)",
         "symfony/cache": "Share SAPI-SK access tokens between processes with CacheTokenStore",
         "symfony/validator": "The EInvoice constraint for uploaded files and strings",
-        "symfony/translation": "Validation messages and the HTML view in the request locale (the translator locale); English otherwise",
+        "symfony/translation": "Validation messages and the HTML view in the translator's locale; without it the request's locale, else English",
         "twig/twig": "The einvoice_html() and einvoice_stylesheet() Twig functions (with symfony/twig-bundle)",
         "ext-openssl": "Check the signatures of Peppol SMP answers in the ParticipantLookup service"
     },
@@ -58,7 +58,7 @@
     },
     "extra": {
         "branch-alias": {
-            "dev-main": "0.2.x-dev"
+            "dev-main": "0.3.x-dev"
         }
     },
     "config": {

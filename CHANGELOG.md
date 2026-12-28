@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
+For `martive/einvoice` 0.3. PHP 8.2 to 8.5, Symfony 6.4, 7.x and 8.x.
+
+### Added
+
+- The HTML view (`HtmlRendererFactory` and the `einvoice_html()` Twig function) shows the findings of a report in the view's language, through the bundle's `MessageTranslator` service, so the catalogues of `messages.catalogue_dirs` apply too. A finding without a translation stays English.
+- From the core 0.3: finding messages in Czech (`cs`), Danish (`da`) and German (`de`) for every rule, and labels of the HTML view in those languages. With English and Slovak, every rule and every label now has five languages.
+- Tests for a German view with translated findings, Danish findings without a catalogue of the application, the application's catalogue in the view, and catalogue and label files that are refused.
+
+### Changed
+
+- Requires `martive/einvoice` `^0.3` (was `^0.2`); branch alias `0.3.x-dev`.
+- Findings in the HTML view were always English; they are now in the view's language. Applications whose locale is `cs`, `da` or `de` also get the `EInvoice` constraint's `{{ message }}` and `{{ location }}`, the findings of `einvoice:inspect` (text and JSON) and the labels of the view in that language, where they were English. To do: nothing, unless you need English whatever the locale: pass `'en'` to `HtmlRendererFactory::create()` or `einvoice_html()`, run the command with `--locale=en`, or read `message_key` (constraint: `{{ message_key }}`) instead of the text.
+- `HtmlRendererFactory::create()` no longer catches `UnknownLocaleException`: the core's `Locale::load()` now falls back from a locale to its language to English itself (`de_AT` → `de` → `en`). It throws that exception only when a label file of `html.labels_dir` is not a plain array of labels. The constructor takes a third, optional argument, the `MessageTranslator` (the core's built-in catalogues when null); only relevant if you construct it yourself.
+- Catalogue directories (`messages.catalogue_dirs`) and the label directory (`html.labels_dir`) are read by the core's stricter rules: only the files named after a locale (`de.php`, `pt_BR.php`, `de-AT.php`) are read, other `.php` files are ignored, and a file named after a locale must be nothing but `return ['key' => 'template', …];` with constant strings, optionally after `declare(strict_types=1);` and comments. A file with any other code (a function call, a constant, `array()`, a variable) is never run: the `MessageTranslator` service then throws `MessageException` when it is created, `HtmlRendererFactory::create()` throws `UnknownLocaleException`. To do: rewrite such files as plain arrays.
+- From the core 0.3, which this release brings in (see its [CHANGELOG](https://github.com/martivesro/einvoice/blob/main/CHANGELOG.md)):
+  - The `InvoiceWriter` service refuses a line whose gross price (BT-148) is below its net price with `UnwritableInvoiceException`, where it wrote UBL without the price discount's amount. A gross price without a discount, as models read from CII and Factur-X often have, is now written with the discount EN 16931 implies (gross − net, usually `0.00`), so that UBL is schema-valid. To do: if you write invoices from data you do not control, handle `UnwritableInvoiceException` (you already should for the other cases).
+  - An invoice without lines (Factur-X MINIMUM, BASIC WL) or a payment means without a code is written to UBL as it is and is then not valid UBL; the validator reports BR-16 or BR-49. Write such documents as CII. This was already so; it is now documented and tested in the core.
+  - The ISDOC reader gives an alternate bank account payment means code 42, so BR-49 no longer fires for it.
+  - BR-CO-14 and BR-CO-15 no longer report CII invoices without a VAT total (BT-110) when no VAT is due.
+
 ## [0.2.0] - 2026-12-17
 
 For `martive/einvoice` 0.2. PHP 8.2 to 8.5, Symfony 6.4, 7.x and 8.x.
@@ -54,6 +76,7 @@ First release. Requires `martive/einvoice` `^0.1` from Packagist.
 - `EInvoice` validation constraint for strings and files (`\SplFileInfo`, `UploadedFile`), when symfony/validator is installed: options `validate`, `maxFindings` and one message and error code per reader exception and for findings.
 - `einvoice:inspect` console command, printing a summary of a file; `--validate` lists the findings and fails on a fatal one; `--format=json` prints a machine-readable summary.
 
-[Unreleased]: https://github.com/martivesro/einvoice-symfony/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/martivesro/einvoice-symfony/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/martivesro/einvoice-symfony/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/martivesro/einvoice-symfony/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/martivesro/einvoice-symfony/releases/tag/v0.1.0
